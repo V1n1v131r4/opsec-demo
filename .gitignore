@@ -1,0 +1,26 @@
+# Node / app
+app/node_modules/
+app/npm-debug.log*
+app/package-lock.json
+*.log
+
+# Python / ingestor
+__pycache__/
+*.pyc
+
+# SQLite DB e dados locais
+data/
+suricata-logs/
+
+# Caddy volumes e certificados locais
+caddy_data/
+caddy_config/
+
+# Docker
+*.pid
+*.tar
+*.img
+
+# Ambiente
+.env
+.env.*

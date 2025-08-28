@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <title>OPSEC Dashboard</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin: 1rem; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border-bottom: 1px solid #eee; padding: .5rem; text-align: left; font-size: .9rem; vertical-align: top; }
+    thead th { position: sticky; top: 0; background: #fff; }
+    code { background: #f5f5f5; padding: .15rem .35rem; border-radius: 4px; }
+    .muted { color: #666; font-size: .85rem; }
+    .nowrap { white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <h1>OPSEC Dashboard</h1>
+  <p class="muted">Correlação por <code>SNI</code> (janela ±<span id="win">30</span>s; últimos 10min). Mostrando <code>device_hash</code> (estável entre redes) e <code>fp_hash</code> (completo).</p>
+
+  <table id="tbl">
+    <thead>
+      <tr>
+        <th class="nowrap">page_ts</th>
+        <th>ip</th>
+        <th>ua</th>
+        <th>device_hash</th>
+        <th>fp_hash</th>
+        <th class="nowrap">tls_ts</th>
+        <th>ja3</th>
+        <th>ja3s</th>
+        <th>sni</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <script>
+    function tfmt(epochMsOrS) {
+      const ms = epochMsOrS > 2e10 ? epochMsOrS : epochMsOrS*1000;
+      const d = new Date(ms);
+      return d.toISOString().replace('T',' ').replace('Z','');
+    }
+    function short(s, n=16) { if (!s) return "-"; return s.length>n ? s.slice(0,n) + "…" : s; }
+
+    async function load(win=30) {
+      document.getElementById('win').textContent = String(win);
+      const r = await fetch(`/correlations?window=${win}`);
+      const { rows } = await r.json();
+      const tb = document.querySelector("#tbl tbody");
+      tb.innerHTML = "";
+      for (const x of rows || []) {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td class="nowrap">${tfmt(x.pts)}</td>
+          <td>${x.pip || "-"}</td>
+          <td class="muted">${(x.ua||"").slice(0,64).replaceAll('<','&lt;')}</td>
+          <td><code>${short(x.device_hash, 20)}</code></td>
+          <td><code>${short(x.fp_hash, 20)}</code></td>
+          <td class="nowrap">${tfmt(x.tts)}</td>
+          <td><code>${short(x.ja3, 20)}</code></td>
+          <td><code>${short(x.ja3s, 20)}</code></td>
+          <td>${x.sni || "-"}</td>
+        `;
+        tb.appendChild(tr);
+      }
+    }
+    load(30);
+  </script>
+</body>
+</html>
+

@@ -1,0 +1,13 @@
+{
+  "name": "opsec-demo-app",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": { "start": "node server.js" },
+  "dependencies": {
+    "express": "^4.19.2",
+    "ejs": "^3.1.9",
+    "sqlite3": "^5.1.7",
+    "sqlite": "^5.1.1"
+  }
+}
+

@@ -1,0 +1,20 @@
+talk.hawkinfosec.com {
+    encode zstd gzip
+    tls internal
+    reverse_proxy app:3000
+}
+
+cdn.hawkinfosec.com {
+    encode zstd gzip
+    tls internal
+
+    @pixel path /pixel.png
+    handle @pixel {
+        root * /srv/cdn
+        file_server
+    }
+
+    # tudo que não for /pixel.png vai para o app
+    reverse_proxy app:3000
+}
+

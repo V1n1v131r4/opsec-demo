@@ -1,0 +1,60 @@
+services:
+  caddy:
+    image: caddy:2
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./cdn:/srv/cdn:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+    restart: unless-stopped
+
+  app:
+    build: ./app
+    environment:
+      DB_PATH: /data/opsec_demo.db
+      # deixe fixo para evitar confusão
+      DOMAIN_CDN: cdn.hawkinfosec.com
+      NODE_ENV: production
+    volumes:
+      - ./data:/data
+    expose:
+      - "3000"
+    restart: unless-stopped
+
+  # Suricata para capturar TLS (SNI/JA3) via EVE JSON
+  suricata:
+    image: jasonish/suricata:latest
+    network_mode: host
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    # A interface mais comum na DO é eth0; ajuste se necessário
+    environment:
+      IFACE: eth0
+    volumes:
+      - ./suricata-logs:/var/log/suricata
+    command: [ "-i", "${IFACE:-eth0}", "-k", "none", "-l", "/var/log/suricata", "-vv" ]
+    restart: unless-stopped
+
+  ingestor:
+    build: ./ingestor
+    volumes:
+      - ./suricata-logs:/var/log/suricata:ro
+      - ./data:/data
+    environment:
+      DB_PATH: /data/opsec_demo.db
+      EVE_LOG: /var/log/suricata/eve.json
+    depends_on:
+      - app
+      - suricata
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:
+
