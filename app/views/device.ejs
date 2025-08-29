@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <title>Device Timeline</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin: 1rem; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border-bottom: 1px solid #eee; padding: .5rem; text-align: left; font-size: .9rem; vertical-align: top; }
+    thead th { position: sticky; top: 0; background: #fff; }
+    code { background: #f5f5f5; padding: .15rem .35rem; border-radius: 4px; }
+    .muted { color: #666; font-size: .85rem; }
+    .nowrap { white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <h1>Device Timeline</h1>
+  <p class="muted">device_hash: <code id="dh"></code> · alias: <b id="al">-</b></p>
+
+  <table id="tbl">
+    <thead>
+      <tr>
+        <th>page_ts</th>
+        <th>ip</th>
+        <th>ua</th>
+        <th>alias</th>
+        <th>tls_ts</th>
+        <th>ja3</th>
+        <th>ja3s</th>
+        <th>sni</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <script>
+    function tfmt(ms){const d=new Date(ms);return d.toISOString().replace('T',' ').replace('Z','');}
+    function short(s,n=16){if(!s)return "-";return s.length>n?s.slice(0,n)+"…":s;}
+
+    async function load(){
+      const hash = "<%= HASH %>";
+      document.getElementById('dh').textContent = hash;
+      const r = await fetch(`/api/device/${encodeURIComponent(hash)}`);
+      const data = await r.json();
+      document.getElementById('al').textContent = data.alias || "-";
+
+      const tb = document.querySelector("#tbl tbody"); tb.innerHTML="";
+      for (const it of data.items || []) {
+        const p = it.page;
+        const tls = it.tls && it.tls.length ? it.tls : [{ts:null,ja3:null,ja3s:null,sni:null}];
+        for (const t of tls) {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td class="nowrap">${tfmt(p.ts)}</td>
+            <td>${p.ip||"-"}</td>
+            <td class="muted">${(p.ua||"").slice(0,64).replaceAll('<','&lt;')}</td>
+            <td>${p.alias||"-"}</td>
+            <td class="nowrap">${t.ts?tfmt(t.ts*1000):"-"}</td>
+            <td><code>${short(t.ja3,20)}</code></td>
+            <td><code>${short(t.ja3s,20)}</code></td>
+            <td>${t.sni||"-"}</td>
+          `;
+          tb.appendChild(tr);
+        }
+      }
+    }
+    load();
+  </script>
+</body>
+</html>
+

@@ -5,18 +5,33 @@
   <title>OPSEC Dashboard</title>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <style>
-    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin: 1rem; }
+    :root { --muted:#666; --bg:#fff; --line:#eee; }
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin: 1rem; background: var(--bg); }
+    h1 { margin: .2rem 0 .4rem; }
+    .controls { display:flex; gap:.75rem; align-items:center; flex-wrap:wrap; margin:.5rem 0 1rem; }
+    .controls label { color:var(--muted); font-size:.9rem; }
+    input[type=number]{ width:6rem; padding:.35rem .5rem; }
+    button { padding:.35rem .65rem; border:1px solid #ddd; background:#f9f9f9; border-radius:6px; cursor:pointer; }
+    button:active { transform: translateY(1px); }
     table { width: 100%; border-collapse: collapse; }
-    th, td { border-bottom: 1px solid #eee; padding: .5rem; text-align: left; font-size: .9rem; vertical-align: top; }
-    thead th { position: sticky; top: 0; background: #fff; }
+    th, td { border-bottom: 1px solid var(--line); padding: .5rem; text-align: left; font-size: .9rem; vertical-align: top; }
+    thead th { position: sticky; top: 0; background: var(--bg); }
     code { background: #f5f5f5; padding: .15rem .35rem; border-radius: 4px; }
-    .muted { color: #666; font-size: .85rem; }
+    .muted { color: var(--muted); font-size: .85rem; }
     .nowrap { white-space: nowrap; }
+    .right { text-align:right; }
   </style>
 </head>
 <body>
   <h1>OPSEC Dashboard</h1>
-  <p class="muted">Correlação por <code>SNI</code> (janela ±<span id="win">30</span>s; últimos 10min). Mostrando <code>device_hash</code> (estável entre redes) e <code>fp_hash</code> (completo).</p>
+  <div class="muted">Correlação por <code>SNI</code> (janela ±<span id="win">90</span>s; últimos 30 min). Mostrando <code>device_hash</code> (estável) e <code>fp_hash</code> (completo).</div>
+
+  <div class="controls">
+    <label>Janela (segundos): <input id="winInput" type="number" min="5" step="5" value="90"></label>
+    <button id="btnReload">Recarregar</button>
+    <label><input id="autoToggle" type="checkbox"> Auto-refresh (5s)</label>
+    <span id="count" class="muted"></span>
+  </div>
 
   <table id="tbl">
     <thead>
@@ -24,6 +39,7 @@
         <th class="nowrap">page_ts</th>
         <th>ip</th>
         <th>ua</th>
+        <th>alias</th>
         <th>device_hash</th>
         <th>fp_hash</th>
         <th class="nowrap">tls_ts</th>
@@ -36,36 +52,59 @@
   </table>
 
   <script>
+    const winEl = document.getElementById('win');
+    const winInput = document.getElementById('winInput');
+    const btnReload = document.getElementById('btnReload');
+    const autoToggle = document.getElementById('autoToggle');
+    const countEl = document.getElementById('count');
+
     function tfmt(epochMsOrS) {
       const ms = epochMsOrS > 2e10 ? epochMsOrS : epochMsOrS*1000;
       const d = new Date(ms);
       return d.toISOString().replace('T',' ').replace('Z','');
     }
-    function short(s, n=16) { if (!s) return "-"; return s.length>n ? s.slice(0,n) + "…" : s; }
+    function esc(s){ return (s||'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'); }
+    function short(s, n=16){ if(!s) return "-"; return s.length>n ? s.slice(0,n) + "…" : s; }
 
-    async function load(win=30) {
-      document.getElementById('win').textContent = String(win);
-      const r = await fetch(`/correlations?window=${win}`);
-      const { rows } = await r.json();
+    async function load(win=90){
+      winEl.textContent = String(win);
+      const r = await fetch(`/correlations?window=${encodeURIComponent(win)}`);
+      const { rows=[] } = await r.json();
+
       const tb = document.querySelector("#tbl tbody");
       tb.innerHTML = "";
-      for (const x of rows || []) {
+      countEl.textContent = rows.length ? `(${rows.length} correlações)` : '(0 correlações)';
+
+      for (const x of rows) {
         const tr = document.createElement("tr");
         tr.innerHTML = `
           <td class="nowrap">${tfmt(x.pts)}</td>
-          <td>${x.pip || "-"}</td>
-          <td class="muted">${(x.ua||"").slice(0,64).replaceAll('<','&lt;')}</td>
+          <td>${esc(x.pip)||"-"}</td>
+          <td class="muted">${esc((x.ua||"").slice(0,96))}</td>
+          <td>${esc(x.alias)||"-"}</td>
           <td><code>${short(x.device_hash, 20)}</code></td>
           <td><code>${short(x.fp_hash, 20)}</code></td>
           <td class="nowrap">${tfmt(x.tts)}</td>
           <td><code>${short(x.ja3, 20)}</code></td>
           <td><code>${short(x.ja3s, 20)}</code></td>
-          <td>${x.sni || "-"}</td>
+          <td>${esc(x.sni)||"-"}</td>
         `;
         tb.appendChild(tr);
       }
     }
-    load(30);
+
+    let timer = null;
+    function startAuto(){
+      if (timer) clearInterval(timer);
+      timer = setInterval(() => load(Number(winInput.value)||90), 5000);
+    }
+    function stopAuto(){ if (timer) { clearInterval(timer); timer=null; } }
+
+    btnReload.addEventListener('click', () => load(Number(winInput.value)||90));
+    autoToggle.addEventListener('change', (e) => e.target.checked ? startAuto() : stopAuto());
+
+    // primeira carga
+    load(90);
   </script>
 </body>
 </html>

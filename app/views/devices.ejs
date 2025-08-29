@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <title>Devices</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin: 1rem; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border-bottom: 1px solid #eee; padding: .5rem; text-align: left; font-size: .9rem; vertical-align: top; }
+    thead th { position: sticky; top: 0; background: #fff; }
+    code { background: #f5f5f5; padding: .15rem .35rem; border-radius: 4px; }
+    .muted { color: #666; font-size: .85rem; }
+    .nowrap { white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <h1>Devices</h1>
+  <p class="muted">Visão agregada por <code>device_hash</code> (últimas 24h). Clique para ver a timeline.</p>
+
+  <table id="tbl">
+    <thead>
+      <tr>
+        <th>device_hash</th>
+        <th>aliases</th>
+        <th>first_seen</th>
+        <th>last_seen</th>
+        <th>sessions</th>
+        <th>IPs</th>
+        <th>JA3 variants</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <script>
+    function tfmt(ms){const d=new Date(ms);return d.toISOString().replace('T',' ').replace('Z','');}
+    function short(s,n=16){if(!s)return "-";return s.length>n?s.slice(0,n)+"…":s;}
+
+    async function load(){
+      const r = await fetch('/api/devices');
+      const { devices } = await r.json();
+      const tb = document.querySelector("#tbl tbody"); tb.innerHTML="";
+      for (const d of devices || []) {
+        const tr = document.createElement("tr");
+        const href = `/device/${encodeURIComponent(d.device_hash)}`;
+        tr.innerHTML = `
+          <td><a href="${href}"><code>${short(d.device_hash,20)}</code></a></td>
+          <td>${(d.aliases||"").split(',').filter(Boolean).slice(0,3).join(', ') || "-"}</td>
+          <td class="nowrap">${d.first_ts?tfmt(d.first_ts):"-"}</td>
+          <td class="nowrap">${d.last_ts?tfmt(d.last_ts):"-"}</td>
+          <td>${d.sessions||0}</td>
+          <td>${d.ips||0}</td>
+          <td>${d.ja3_variants||0}</td>
+        `;
+        tb.appendChild(tr);
+      }
+    }
+    load();
+  </script>
+</body>
+</html>
+

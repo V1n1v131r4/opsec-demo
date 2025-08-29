@@ -7,14 +7,20 @@
   <style>
     body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin: 2rem; }
     .muted { color: #666; font-size: .9rem; }
-    code { background: #f5f5f5; padding: .15rem .35rem; border-radius: 4px; }
+    label { display:block; margin: 0.5rem 0 0.25rem; }
+    input[type=text]{ padding: .4rem .6rem; width: 320px; max-width: 100%; }
   </style>
 </head>
 <body>
   <h1>OPSEC Capture</h1>
   <p class="muted">Esta página coleta um fingerprint estável do dispositivo e envia para o backend.</p>
 
-  <!-- pixel via HTTPS no CDN (gera tráfego TLS para Suricata) -->
+  <form id="aliasForm" onsubmit="return false">
+    <label for="alias">Alias (opcional, para demo):</label>
+    <input id="alias" name="alias" type="text" value="<%= PRESET_ALIAS %>" placeholder="ex.: alice"/>
+  </form>
+
+  <!-- pixel via HTTPS no CDN (gera TLS/SNI para Suricata) -->
   <img src="https://<%= DOMAIN_CDN %>/pixel.png" alt="" style="display:none" />
 
   <!-- Fingerprint estável (sem sinais de rede) -->
@@ -23,7 +29,10 @@
     (async () => {
       try {
         const payload = await collectStableFingerprint();
-        payload.userAgent = navigator.userAgent; // opcional, apenas para exibição
+        payload.userAgent = navigator.userAgent; // opcional
+        const a = document.getElementById("alias").value.trim();
+        if (a) payload.alias = a;
+
         const r = await fetch("/collect", {
           method: "POST",
           headers: { "content-type": "application/json" },
@@ -31,14 +40,21 @@
         });
         const j = await r.json();
         console.log("collect ok:", j);
+
+        // Beacon/ETag (opcional)
+        fetch(`/beacon?h=${encodeURIComponent(j.device_hash)}`, { mode: "no-cors", cache: "no-store" });
+
         const el = document.getElementById("status");
-        if (el) el.textContent = "coleta enviada ✓ device_hash=" + j.device_hash.slice(0,12);
+        if (el) el.textContent = "coleta enviada ✓ device_hash=" + j.device_hash.slice(0,12) + (a ? ` alias=${a}` : "");
       } catch (e) { console.error(e); }
     })();
   </script>
 
   <p id="status" class="muted">coletando…</p>
-  <p><a href="/dashboard">Ir para o dashboard</a></p>
+  <p>
+    <a href="/dashboard">Dashboard</a> ·
+    <a href="/devices">Devices</a>
+  </p>
 </body>
 </html>
 
